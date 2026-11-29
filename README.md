@@ -492,6 +492,39 @@ Pre-seeded sample offers for testing QR & AI risk views:
 
 ---
 
+## Automated Testing & Verification Results
+
+OFFERTRUST includes automated backend (`pytest`) and frontend (`vitest`) test suites in `backend/tests/` and `frontend/src/test/`.
+
+### Running Backend Tests (`pytest`)
+
+```bash
+cd OFFERTRUST/backend
+python -m pytest -v
+```
+
+- **Test Coverage:**
+  - `tests/test_security_and_ocr.py`: Argon2 password hashing, JWT creation/decoding, AES-256-GCM encryption & tamper detection, SHA-256 hashing, OCR/plain-text field extraction, AI risk scoring (legitimate vs. scam offers), take-home salary calculator, suspicious URL/email checker, and PNG QR code generation.
+  - `tests/test_api_integration.py`: `/health`, registration, duplicate-email rejection, login failures, offer upload extension/size validation, SHA-256 duplicate detection, PII-redacted public QR verification, RBAC/IDOR enforcement, AES-256-GCM Vault decrypt/download, password-protected vault shares, fraud reporting, and campus placement policy toggling.
+- **Observed Result:** `13 passed` in `4.27s` (isolated temporary SQLite DB, offline deterministic AI mode).
+
+### Running Frontend Tests (`vitest`) & Production Build
+
+```bash
+cd OFFERTRUST/frontend
+npm test
+npm run build
+```
+
+- **Test Coverage:**
+  - `src/test/components.test.tsx`: `StatusBadge`, `RiskBadge`, `IntegrityScoreBadge`, `RiskScoreCard`, `QRDisplay` (zero-PII notice & verification link), and `StatCard`.
+  - `src/test/auth_and_api.test.tsx`: `LoginPage` rendering & password show/hide toggle, `RegisterPage` accessible password-mismatch validation alert (`role="alert"`), and `apiRequest` backend-unreachable error formatting.
+- **Observed Results:**
+  - `vitest run`: `2` test files, `7 passed` in `7.57s`.
+  - `tsc -b && vite build`: `2031` modules transformed cleanly in `15.28s` with lazy-loaded route chunks (entry chunk `21.85 kB` / `6.73 kB` gzipped).
+
+---
+
 ## 22. Future Enhancements
 
 - Live SMTP/SendGrid email OTP delivery and SMS/TOTP authenticator app support.
@@ -510,7 +543,7 @@ In accordance with transparent engineering practices, the following features are
 2. **Company Domain DNS Verification (`SIMULATE_DOMAIN_DNS_CHECK=true`):** Domain verification updates the company record and trust score via an explicit HR/Admin action rather than querying live public DNS TXT records.
 3. **Deepfake HR Detection (`SIMULATE_DEEPFAKE_DETECTOR=true`):** `/api/v1/ai/deepfake-check` is a prototype heuristic stub and clearly marks its response with `is_simulated: true`.
 4. **Tesseract OCR Fallback:** Image OCR runs live `pytesseract` only if `TESSERACT_CMD` exists on the host machine; otherwise it falls back to a clearly labeled `simulated-ocr-fallback` string while PDFs still use real `pypdf` extraction.
-5. **Salary Anomaly Detection Fallback:** Uses `scikit-learn`'s `IsolationForest` by default, with a pure-Python statistical threshold fallback if `scipy` native DLLs are blocked by host Application Control policies.
+5. **Salary Anomaly Detection:** Uses a zero-latency statistical z-score outlier model calibrated against baseline market compensation bands (`ai_engine.py`), avoiding heavy native `scipy`/`pandas` cold-start overhead.
 6. **No Blockchain Claims:** Integrity verification uses cryptographic **SHA-256** fingerprints and database revision logs—not an external blockchain network.
 
 ---

@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -139,22 +140,31 @@ def get_admin_stats(
     current_user: User = Depends(require_roles(["admin"])),
     db: Session = Depends(get_db),
 ):
-    users = db.query(User).all()
-    offers = db.query(Offer).all()
-    companies = db.query(Company).all()
-    reports = db.query(FraudReport).all()
+    """Returns aggregated platform counts using SQL COUNT queries."""
+    total_users = db.query(func.count(User.id)).scalar() or 0
+    candidates_count = db.query(func.count(User.id)).filter(User.role == "candidate").scalar() or 0
+    hr_count = db.query(func.count(User.id)).filter(User.role.in_(["hr", "company"])).scalar() or 0
+    companies_count = db.query(func.count(Company.id)).scalar() or 0
+    total_offers = db.query(func.count(Offer.id)).scalar() or 0
+    verified_offers = db.query(func.count(Offer.id)).filter(Offer.status == "Verified").scalar() or 0
+    pending_offers = db.query(func.count(Offer.id)).filter(Offer.status == "Pending Verification").scalar() or 0
+    rejected_offers = db.query(func.count(Offer.id)).filter(Offer.status == "Rejected").scalar() or 0
+    high_risk_offers = db.query(func.count(Offer.id)).filter(Offer.risk_level.in_(["High", "Critical"])).scalar() or 0
+    fraud_reports_count = db.query(func.count(FraudReport.id)).scalar() or 0
+    blacklisted_companies = db.query(func.count(Company.id)).filter(Company.is_blacklisted == True).scalar() or 0
+
     return {
-        "total_users": len(users),
-        "candidates_count": len([u for u in users if u.role == "candidate"]),
-        "hr_count": len([u for u in users if u.role in ("hr", "company")]),
-        "companies_count": len(companies),
-        "total_offers": len(offers),
-        "verified_offers": len([o for o in offers if o.status == "Verified"]),
-        "pending_offers": len([o for o in offers if o.status == "Pending Verification"]),
-        "rejected_offers": len([o for o in offers if o.status == "Rejected"]),
-        "high_risk_offers": len([o for o in offers if o.risk_level in ("High", "Critical")]),
-        "fraud_reports_count": len(reports),
-        "blacklisted_companies": len([c for c in companies if c.is_blacklisted]),
+        "total_users": total_users,
+        "candidates_count": candidates_count,
+        "hr_count": hr_count,
+        "companies_count": companies_count,
+        "total_offers": total_offers,
+        "verified_offers": verified_offers,
+        "pending_offers": pending_offers,
+        "rejected_offers": rejected_offers,
+        "high_risk_offers": high_risk_offers,
+        "fraud_reports_count": fraud_reports_count,
+        "blacklisted_companies": blacklisted_companies,
     }
 
 

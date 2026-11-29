@@ -25,9 +25,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ items, open, onClose }) => {
 
   return (
     <aside
-      className={`fixed lg:static inset-y-0 left-0 z-50 w-68 bg-[#070F21] border-r border-slate-800/80 flex flex-col transition-transform duration-200 ${
-        open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-      }`}
+      className={`fixed lg:static inset-y-0 left-0 z-50 w-68 bg-[#070F21] border-r border-slate-800/80 flex flex-col transition-transform duration-200 ${open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        }`}
     >
       <div className="p-5 border-b border-slate-800/80 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2.5">
@@ -41,12 +40,17 @@ export const Sidebar: React.FC<SidebarProps> = ({ items, open, onClose }) => {
             </div>
           </div>
         </Link>
-        <button className="lg:hidden text-slate-400 hover:text-white" onClick={onClose}>
-          <X className="w-5 h-5" />
+        <button
+          type="button"
+          className="lg:hidden text-slate-400 hover:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 rounded-lg p-1"
+          onClick={onClose}
+          aria-label="Close navigation menu"
+        >
+          <X className="w-5 h-5" aria-hidden="true" />
         </button>
       </div>
 
-      <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+      <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto p-3 space-y-1">
         {visibleNav.map((item) => {
           const active = location.pathname === item.to;
           return (
@@ -54,13 +58,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ items, open, onClose }) => {
               key={item.to}
               to={item.to}
               onClick={onClose}
-              className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium transition ${
-                active
+              aria-current={active ? 'page' : undefined}
+              className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-blue-500/60 ${active
                   ? 'bg-gradient-to-r from-blue-600/25 to-indigo-600/15 text-blue-300 border border-blue-500/30'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60'
-              }`}
+                  : 'text-slate-300 hover:text-slate-100 hover:bg-slate-800/60'
+                }`}
             >
-              {item.icon}
+              <span aria-hidden="true">{item.icon}</span>
               <span>{item.label}</span>
             </Link>
           );

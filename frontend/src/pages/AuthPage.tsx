@@ -196,8 +196,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
                 type="button"
                 onClick={() => switchMode('login')}
                 className={`py-2 rounded-full text-xs sm:text-sm font-semibold transition ${mode === 'login'
-                    ? 'bg-gradient-to-r from-[#0b1775] to-[#5b21b6] text-white shadow-md'
-                    : 'text-slate-600 hover:text-[#0b1354]'
+                  ? 'bg-gradient-to-r from-[#0b1775] to-[#5b21b6] text-white shadow-md'
+                  : 'text-slate-600 hover:text-[#0b1354]'
                   }`}
               >
                 Sign In
@@ -206,8 +206,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
                 type="button"
                 onClick={() => switchMode('register')}
                 className={`py-2 rounded-full text-xs sm:text-sm font-semibold transition ${mode === 'register'
-                    ? 'bg-gradient-to-r from-[#0b1775] to-[#5b21b6] text-white shadow-md'
-                    : 'text-slate-600 hover:text-[#0b1354]'
+                  ? 'bg-gradient-to-r from-[#0b1775] to-[#5b21b6] text-white shadow-md'
+                  : 'text-slate-600 hover:text-[#0b1354]'
                   }`}
               >
                 Create Account
@@ -216,14 +216,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
 
             {/* Error / Success Alerts */}
             {error && (
-              <div className="mb-4 p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <div role="alert" className="mb-4 p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{error}</span>
               </div>
             )}
             {success && (
-              <div className="mb-4 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs flex items-start gap-2">
-                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+              <div role="status" aria-live="polite" className="mb-4 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{success}</span>
               </div>
             )}
@@ -241,9 +241,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
               {/* Full Name (Register only) */}
               {mode === 'register' && (
                 <div className="relative">
-                  <User className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+                  <User className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" aria-hidden="true" />
                   <input
                     type="text"
+                    aria-label="Full Name"
                     placeholder="Full Name"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
@@ -255,9 +256,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
 
               {/* Email Address */}
               <div className="relative">
-                <Mail className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+                <Mail className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
                   type="email"
+                  aria-label="Email Address"
                   placeholder="Email Address"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -268,9 +270,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
 
               {/* Password */}
               <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+                <Lock className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
                   type={showPassword ? 'text' : 'password'}
+                  aria-label="Password"
                   placeholder="Password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -291,9 +294,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
               {mode === 'register' && (
                 <>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" aria-hidden="true" />
                     <input
                       type={showConfirmPassword ? 'text' : 'password'}
+                      aria-label="Confirm Password"
                       placeholder="Confirm Password"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}

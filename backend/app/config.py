@@ -1,13 +1,14 @@
 import os
 from pathlib import Path
 from dotenv import load_dotenv
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 ROOT_ENV_PATH = BASE_DIR.parent / ".env"
 
-# Explicitly load environment variables from the project root .env file
-load_dotenv(dotenv_path=ROOT_ENV_PATH, override=False)
+# Load local .env if present; cloud hosts like Render inject environment variables directly
+if ROOT_ENV_PATH.exists():
+    load_dotenv(dotenv_path=ROOT_ENV_PATH, override=False)
 
 
 class Settings(BaseSettings):
@@ -25,6 +26,7 @@ class Settings(BaseSettings):
     BACKEND_HOST: str = "0.0.0.0"
     BACKEND_PORT: int = 8000
     FRONTEND_URL: str = "http://localhost:5173"
+    ALLOWED_ORIGINS: str = ""
 
     TESSERACT_CMD: str = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
     UPLOAD_DIR: str = str(BASE_DIR / "uploads")
@@ -38,10 +40,13 @@ class Settings(BaseSettings):
     SIMULATE_DOMAIN_DNS_CHECK: bool = True
     SIMULATE_DEEPFAKE_DETECTOR: bool = True
 
-    class Config:
-        env_file = str(ROOT_ENV_PATH)
-        extra = "ignore"
+    model_config = SettingsConfigDict(
+        env_file=str(ROOT_ENV_PATH) if ROOT_ENV_PATH.exists() else None,
+        extra="ignore",
+    )
 
 
 settings = Settings()
+if not os.path.isabs(settings.UPLOAD_DIR):
+    settings.UPLOAD_DIR = str(BASE_DIR / settings.UPLOAD_DIR)
 os.makedirs(settings.UPLOAD_DIR, exist_ok=True)

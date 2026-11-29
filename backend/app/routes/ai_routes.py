@@ -8,6 +8,7 @@ from app.schemas.schemas import ChatbotQuery, SalaryCalcRequest, WebsiteCheckReq
 from app.services.ai_engine import (
     analyze_offer_with_ai,
     analyze_website_or_email,
+    calculate_take_home as compute_take_home_breakdown,
     fraud_chatbot_reply,
     test_gemini_connection,
 )
@@ -32,33 +33,22 @@ def decode_offer_text(payload: dict, current_user: User = Depends(get_current_us
 
 @router.post("/salary-calculator")
 def calculate_take_home(payload: SalaryCalcRequest):
-    ctc = payload.annual_ctc
-    bonus = ctc * (payload.bonus_percent / 100.0)
-    fixed_annual = max(0.0, ctc - bonus)
-    pf_annual = min(fixed_annual * 0.06, 43200.0) if payload.pf_enabled else 0.0
-
-    # Simplified progressive tax estimate for India/US demo
-    taxable = max(0.0, fixed_annual - 75000.0)
-    if payload.currency.upper() == "INR":
-        if taxable <= 700000:
-            tax = 0.0
-        elif taxable <= 1200000:
-            tax = (taxable - 700000) * 0.12
-        else:
-            tax = 60000 + (taxable - 1200000) * 0.22
-    else:
-        tax = taxable * 0.18
-
-    net_annual = max(0.0, fixed_annual - pf_annual - tax)
+    """Computes take-home salary breakdown and anonymized market median benchmark."""
+    res = compute_take_home_breakdown(
+        annual_ctc=payload.annual_ctc,
+        currency=payload.currency,
+        bonus_percent=payload.bonus_percent,
+        pf_enabled=payload.pf_enabled,
+    )
     return {
-        "annual_ctc": round(ctc, 2),
-        "variable_bonus": round(bonus, 2),
-        "fixed_gross": round(fixed_annual, 2),
-        "pf_deduction_annual": round(pf_annual, 2),
-        "estimated_tax_annual": round(tax, 2),
-        "estimated_net_annual": round(net_annual, 2),
-        "estimated_monthly_in_hand": round(net_annual / 12.0, 2),
-        "currency": payload.currency,
+        "annual_ctc": res["annual_ctc"],
+        "variable_bonus": res["variable_bonus"],
+        "fixed_gross": res["fixed_annual"],
+        "pf_deduction_annual": res["pf_deduction_annual"],
+        "estimated_tax_annual": res["estimated_tax_annual"],
+        "estimated_net_annual": res["net_annual_in_hand"],
+        "estimated_monthly_in_hand": res["net_monthly_in_hand"],
+        "currency": res["currency"],
         "benchmark_median": 1450000.0 if payload.currency.upper() == "INR" else 115000.0,
     }
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Activity,
   Award,
@@ -59,27 +59,55 @@ export const DashboardLayout: React.FC<{ title?: string; subtitle?: string; chil
   const { isLocked, unlockSession } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && sidebarOpen) {
+        setSidebarOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [sidebarOpen]);
+
   return (
     <div className="min-h-screen bg-[#040914] text-slate-100 flex">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-blue-600 focus:text-white focus:font-semibold"
+      >
+        Skip to main content
+      </a>
+
       {sidebarOpen && (
-        <div className="fixed inset-0 bg-black/70 z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />
+        <div
+          className="fixed inset-0 bg-black/70 z-40 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+        />
       )}
 
       <Sidebar items={NAV_ITEMS} open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
       <div className="flex-1 flex flex-col min-w-0">
         <Navbar title={title} subtitle={subtitle} onMenuClick={() => setSidebarOpen(true)} />
-        <main className="flex-1 p-5 lg:p-8 max-w-7xl w-full mx-auto">{children}</main>
+        <main id="main-content" tabIndex={-1} className="flex-1 p-5 lg:p-8 max-w-7xl w-full mx-auto focus:outline-none">
+          {children}
+        </main>
       </div>
 
       {isLocked && (
-        <div className="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-xl flex items-center justify-center p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="session-lock-title"
+          className="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-xl flex items-center justify-center p-4"
+        >
           <div className="glass-panel max-w-md w-full p-8 text-center space-y-4">
             <div className="w-14 h-14 rounded-2xl bg-blue-600/20 border border-blue-500/40 flex items-center justify-center mx-auto">
-              <Lock className="w-7 h-7 text-blue-400" />
+              <Lock className="w-7 h-7 text-blue-400" aria-hidden="true" />
             </div>
-            <h2 className="text-xl font-bold text-white">Session Auto-Locked</h2>
-            <p className="text-sm text-slate-400">
+            <h2 id="session-lock-title" className="text-xl font-bold text-white">Session Auto-Locked</h2>
+            <p className="text-sm text-slate-300">
               For your security, OFFERTRUST locked this session after 15 minutes of inactivity.
             </p>
             <button onClick={unlockSession} className="btn-primary w-full">

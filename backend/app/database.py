@@ -8,11 +8,21 @@ logger = logging.getLogger("offertrust.db")
 Base = declarative_base()
 
 
+def _normalize_postgres_url(raw_url: str) -> str:
+    url = (raw_url or "").strip()
+    if url.startswith("postgres://"):
+        return url.replace("postgres://", "postgresql+psycopg2://", 1)
+    if url.startswith("postgresql://"):
+        return url.replace("postgresql://", "postgresql+psycopg2://", 1)
+    return url
+
+
 def _create_engine_with_fallback():
-    # Try PostgreSQL first if configured, otherwise fallback cleanly to SQLite for local hackathon demo
-    if settings.DATABASE_URL.startswith("postgresql"):
+    db_url = _normalize_postgres_url(settings.DATABASE_URL)
+    # Try PostgreSQL first if configured, otherwise fallback cleanly to SQLite for local/ephemeral demo
+    if db_url.startswith("postgresql"):
         try:
-            pg_engine = create_engine(settings.DATABASE_URL, pool_pre_ping=True, connect_args={"connect_timeout": 2})
+            pg_engine = create_engine(db_url, pool_pre_ping=True, connect_args={"connect_timeout": 2})
             with pg_engine.connect() as conn:
                 conn.execute(text("SELECT 1"))
             logger.info("Connected to PostgreSQL database.")

@@ -14,9 +14,8 @@ pytesseract==0.3.13
 pypdf==5.1.0
 Pillow==11.1.0
 qrcode[pil]==8.0
-scikit-learn==1.6.1
-numpy==2.2.1
 python-dotenv==1.0.1
 httpx==0.28.1
 email-validator==2.2.0
 google-genai==1.10.0
+pytest==8.3.4

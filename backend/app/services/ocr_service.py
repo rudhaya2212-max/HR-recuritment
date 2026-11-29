@@ -1,6 +1,7 @@
 import io
 import os
 import re
+import shutil
 from typing import Any, Dict, Tuple
 
 from PIL import Image
@@ -9,8 +10,13 @@ import pytesseract
 
 from app.config import settings
 
-if os.path.exists(settings.TESSERACT_CMD):
-    pytesseract.pytesseract.tesseract_cmd = settings.TESSERACT_CMD
+_tesseract_bin = (
+    settings.TESSERACT_CMD
+    if os.path.exists(settings.TESSERACT_CMD)
+    else shutil.which("tesseract")
+)
+if _tesseract_bin:
+    pytesseract.pytesseract.tesseract_cmd = _tesseract_bin
 
 
 def extract_text_and_metadata(file_bytes: bytes, filename: str) -> Tuple[str, str, Dict[str, Any]]:
@@ -49,7 +55,7 @@ def extract_text_and_metadata(file_bytes: bytes, filename: str) -> Tuple[str, st
         try:
             img = Image.open(io.BytesIO(file_bytes))
             metadata["image_dimensions"] = f"{img.width}x{img.height}"
-            if os.path.exists(settings.TESSERACT_CMD):
+            if _tesseract_bin and os.path.exists(_tesseract_bin):
                 text = pytesseract.image_to_string(img).strip()
                 if text:
                     return text, "tesseract-ocr-live", metadata

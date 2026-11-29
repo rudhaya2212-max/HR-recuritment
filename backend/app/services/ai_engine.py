@@ -1,6 +1,7 @@
 import logging
 import os
 import re
+import statistics
 from typing import Any, Dict, List, Optional
 
 from app.config import settings
@@ -21,17 +22,15 @@ SUPPORTED_GEMINI_MODELS = [
     "gemini-3.1-flash-lite-preview",
 ]
 
-try:
-    import numpy as np
-    from sklearn.ensemble import IsolationForest
+# Baseline market salary distribution (INR/year) for zero-latency statistical z-score anomaly detection
+_BASELINE_SALARIES_INR = [450000, 600000, 850000, 1000000, 1200000, 1500000, 1800000, 2200000, 2800000, 3500000]
+_SALARY_MEAN = statistics.mean(_BASELINE_SALARIES_INR)
+_SALARY_STDEV = statistics.stdev(_BASELINE_SALARIES_INR)
 
-    _TRAIN_SALARIES = np.array(
-        [[450000], [600000], [850000], [1000000], [1200000], [1500000], [1800000], [2200000], [2800000], [3500000]]
-    )
-    _SALARY_MODEL = IsolationForest(contamination=0.1, random_state=42)
-    _SALARY_MODEL.fit(_TRAIN_SALARIES)
-except Exception:
-    _SALARY_MODEL = None
+
+def _is_high_salary_outlier(normalized_inr: float) -> bool:
+    z_score = (normalized_inr - _SALARY_MEAN) / _SALARY_STDEV
+    return z_score > 2.5 and normalized_inr > 4500000
 
 FREE_EMAIL_DOMAINS = {"gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "protonmail.com", "rediffmail.com"}
 SUSPICIOUS_TLDS = {".xyz", ".top", ".tk", ".ml", ".ga", ".cf", ".work", ".click"}
@@ -135,11 +134,10 @@ def analyze_offer_risk(
             "explanation": f"Detected suspicious phrases: {', '.join(matched_scams)}. Legitimate employers never charge candidates fees.",
         })
 
-    # 4. Scikit-learn / Statistical Salary Anomaly Check
+    # 4. Statistical Z-Score Salary Anomaly Check
     normalized_inr = salary_annual * 84.0 if currency == "USD" else salary_annual
     if normalized_inr > 0:
-        pred = _SALARY_MODEL.predict([[normalized_inr]])[0] if _SALARY_MODEL is not None else (-1 if normalized_inr > 4500000 else 1)
-        if pred == -1 and normalized_inr > 4500000:
+        if _is_high_salary_outlier(normalized_inr):
             score -= 15
             indicators.append({
                 "code": "SALARY_ANOMALY_HIGH",

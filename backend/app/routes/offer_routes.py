@@ -2,7 +2,8 @@ import json
 import os
 from typing import List, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from sqlalchemy.orm import Session
+from sqlalchemy import or_
+from sqlalchemy.orm import Session, joinedload
 
 from app.config import settings
 from app.database import get_db
@@ -15,6 +16,18 @@ from app.services.qr_service import generate_qr_base64
 from app.utils.security import compute_sha256, encrypt_bytes_aes256_gcm, generate_secure_token
 
 router = APIRouter(prefix="/offers", tags=["Offers & Verification"])
+
+ALLOWED_OFFER_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".txt"}
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
+ALLOWED_STATUS_VALUES = {
+    "Pending Verification",
+    "AI Analyzed",
+    "HR Confirmed",
+    "Verified",
+    "Rejected",
+    "Withdrawn",
+    "Accepted",
+}
 
 
 def _serialize_offer(offer: Offer, include_qr_image: bool = False) -> dict:
@@ -72,7 +85,7 @@ def list_offers(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    q = db.query(Offer)
+    q = db.query(Offer).options(joinedload(Offer.revisions))
     if current_user.role == "candidate":
         q = q.filter(Offer.candidate_id == current_user.id)
     elif current_user.role in ("hr", "company") and current_user.company_id:
@@ -98,9 +111,19 @@ async def upload_and_analyze_offer(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    filename = file.filename or "offer.pdf"
+    ext = os.path.splitext(filename.lower())[1]
+    if ext not in ALLOWED_OFFER_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file type '{ext}'. Allowed: {', '.join(sorted(ALLOWED_OFFER_EXTENSIONS))}.",
+        )
+
     content = await file.read()
     if not content:
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Uploaded file exceeds 10 MB size limit.")
 
     # 1. SHA-256 hash & duplicate detection
     sha256_hash = compute_sha256(content)
@@ -270,9 +293,16 @@ def get_offer(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    offer = db.query(Offer).filter(Offer.offer_uid == offer_uid).first()
+    offer = (
+        db.query(Offer)
+        .options(joinedload(Offer.revisions))
+        .filter(Offer.offer_uid == offer_uid)
+        .first()
+    )
     if not offer:
         raise HTTPException(status_code=404, detail="Offer not found")
+    if current_user.role == "candidate" and offer.candidate_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized to access another candidate's offer.")
     return _serialize_offer(offer, include_qr_image=True)
 
 
@@ -283,12 +313,17 @@ def update_offer_status(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    if payload.status not in ALLOWED_STATUS_VALUES:
+        raise HTTPException(status_code=400, detail=f"Invalid offer status '{payload.status}'.")
+
     offer = db.query(Offer).filter(Offer.offer_uid == offer_uid).first()
     if not offer:
         raise HTTPException(status_code=404, detail="Offer not found")
 
     if payload.status in ("Verified", "HR Confirmed", "Rejected", "Withdrawn") and current_user.role not in ("hr", "company", "admin"):
         raise HTTPException(status_code=403, detail="Only HR, Company, or Admin can confirm/reject/withdraw offers.")
+    if current_user.role == "candidate" and offer.candidate_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized to modify another candidate's offer.")
 
     offer.status = payload.status
     offer.revision_number += 1
@@ -347,10 +382,12 @@ def public_qr_verify(qr_token: str, db: Session = Depends(get_db)):
     Public QR verification endpoint.
     NEVER exposes confidential candidate information (no candidate name, email, or salary).
     """
-    offer = db.query(Offer).filter(Offer.qr_token == qr_token).first()
-    if not offer:
-        # Also allow lookup by offer_uid for convenience
-        offer = db.query(Offer).filter(Offer.offer_uid == qr_token).first()
+    offer = (
+        db.query(Offer)
+        .options(joinedload(Offer.revisions))
+        .filter(or_(Offer.qr_token == qr_token, Offer.offer_uid == qr_token))
+        .first()
+    )
     if not offer:
         raise HTTPException(status_code=404, detail="Invalid or unknown QR verification token.")
 

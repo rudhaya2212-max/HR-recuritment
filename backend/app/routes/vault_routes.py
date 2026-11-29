@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import os
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
@@ -91,7 +91,7 @@ def create_vault_share(
         raise HTTPException(status_code=404, detail="Offer not found in your vault")
 
     token = generate_secure_token(16)
-    expires_at = datetime.utcnow() + timedelta(hours=max(1, min(payload.expires_hours, 168)))
+    expires_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=max(1, min(payload.expires_hours, 168)))
     share = VaultShare(
         offer_id=offer.id,
         share_token=token,
@@ -122,7 +122,7 @@ def access_vault_share(
     share = db.query(VaultShare).filter(VaultShare.share_token == share_token).first()
     if not share:
         raise HTTPException(status_code=404, detail="Share link not found")
-    if datetime.utcnow() > share.expires_at:
+    if datetime.now(timezone.utc).replace(tzinfo=None) > share.expires_at:
         raise HTTPException(status_code=410, detail="Share link has expired")
     if not verify_password(payload.access_password, share.access_password_hash):
         raise HTTPException(status_code=401, detail="Invalid share password")
